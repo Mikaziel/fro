@@ -2,17 +2,19 @@
 
 importScripts('./engine.js');
 
-self.onmessage = async ({ data: canvas }) => {
+self.onmessage = async ({ data: [width, height] }) => {
   try {
-    const context = canvas.getContext('2d', { alpha: false });
+    const surface = new OffscreenCanvas(width, height);
+    const context = surface.getContext('2d', { alpha: false });
     if (!context) throw new Error('Canvas 2D indisponível');
     const engine = await createFrozinha({ context });
-    engine._frame(0);
-    self.onmessage = ({ data: seconds }) => {
+    const paint = seconds => {
       engine._frame(seconds);
-      self.postMessage('painted');
+      const bitmap = surface.transferToImageBitmap();
+      self.postMessage(bitmap, [bitmap]);
     };
-    self.postMessage('ready');
+    self.onmessage = ({ data }) => paint(data);
+    paint(0);
   } catch {
     self.postMessage('error');
   }

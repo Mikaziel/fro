@@ -50,23 +50,34 @@ function tick(now) {
 }
 
 try {
-  if (!window.WebAssembly || !canvas.transferControlToOffscreen) {
+  if (!window.WebAssembly || !window.OffscreenCanvas) {
     fallback();
   } else {
-    const surface = canvas.transferControlToOffscreen();
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('Canvas indisponível');
     worker = new Worker('./worker.js');
     worker.onerror = fallback;
     worker.onmessage = ({ data }) => {
       if (data === 'error') return fallback();
+      // Keep the opening still in place until a real frame has reached
+      // the visible canvas, including on browsers with a delayed compositor.
+      try {
+        context.drawImage(data, 0, 0);
+        data.close();
+      } catch {
+        return fallback();
+      }
       busy = false;
-      if (data === 'ready') {
+      if (!cover.hidden) {
         clearTimeout(startup);
-        cover.hidden = true;
-        requestAnimationFrame(tick);
+        requestAnimationFrame(() => {
+          cover.hidden = true;
+          requestAnimationFrame(tick);
+        });
       }
     };
     startup = setTimeout(fallback, 12000);
-    worker.postMessage(surface, [surface]);
+    worker.postMessage([canvas.width, canvas.height]);
   }
 } catch {
   fallback();

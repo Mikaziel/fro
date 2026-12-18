@@ -14,5 +14,5 @@ c++ -std=c++17 -O3 web/engine.cpp bouquet.cpp -o build/web-frames
 build/web-frames | ffmpeg -v error -y -f rawvideo -pixel_format bgra \
   -video_size 1320x1664 -framerate 15 -i pipe:0 \
   -frames:v 1 -vf scale=660:832 -c:v libwebp -quality 90 "$out/inicio.webp" \
-  -vf scale=440:554:flags=lanczos -c:v libwebp_anim -quality 75 -loop 0 "$out/animacao.webp"
+  -vf fps=12,scale=330:416:flags=lanczos -c:v libwebp_anim -quality 66 -loop 0 "$out/animacao.webp"
 du -h "$out"/*

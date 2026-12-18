@@ -26,7 +26,7 @@ async function check(type, label, width, height, fallback = false) {
     page.on('pageerror', err => errors.push(String(err)));
     page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text()); });
     if (fallback) await page.addInitScript(() => {
-      Object.defineProperty(HTMLCanvasElement.prototype, 'transferControlToOffscreen', { value: undefined });
+      Object.defineProperty(window, 'OffscreenCanvas', { value: undefined });
     });
     await page.goto(url);
     await page.waitForFunction(() => {
@@ -34,6 +34,7 @@ async function check(type, label, width, height, fallback = false) {
       return cover.hidden || (cover.src.endsWith('animacao.webp') && cover.complete);
     }, null, { timeout: 16000 });
     assert.equal(await page.locator('canvas').isHidden(), fallback, 'Unexpected rendering mode');
+    await page.waitForTimeout(300);
     const start = await inspect(page, label + '-start');
     assert(start.blue > 30 && start.pink < width * height * .025, 'Missing butterfly');
     // No click, tap or keyboard input is allowed before the bouquet appears.
