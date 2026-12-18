@@ -8,6 +8,8 @@ on:
       - '*.hpp'
       - 'windows.rc'
       - 'assets/lirio.ico'
+      - 'assets/lily.png'
+      - 'assets/rose.png'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 
@@ -31,11 +33,11 @@ jobs:
           mkdir build dist
           rc /nologo /fo build\icon.res windows.rc || exit /b 1
           cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /DUNICODE /D_UNICODE /Fe:build\preview.exe preview.cpp bouquet.cpp || exit /b 1
-          cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /DUNICODE /D_UNICODE /Fe:dist\Frozinha.exe windows.cpp bouquet.obj build\icon.res /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /DUNICODE /D_UNICODE /Fe:dist\Frozinha.exe windows.cpp bouquet.obj build\icon.res /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib gdiplus.lib shlwapi.lib || exit /b 1
           dumpbin /dependents dist\Frozinha.exe
           build\preview.exe
 
-      - name: Conferir janela, clique, Espaço e saída com Esc
+      - name: Abrir lírios e rosas, reiniciar, voltar e fechar
         shell: pwsh
         run: |
           Add-Type -Name Window -Namespace Frozinha -MemberDefinition @'
@@ -51,12 +53,21 @@ jobs:
             if ($app.HasExited -or $hwnd -eq 0 -or $app.MainWindowTitle -ne 'Frozinha' -or -not $app.Responding) {
               throw 'A janela não abriu ou parou de responder.'
             }
-            if (-not [Frozinha.Window]::PostMessage($hwnd,0x100,32,0)) { throw 'Falha ao enviar Espaço.' }
-            Start-Sleep -Seconds 1
-            if (-not [Frozinha.Window]::PostMessage($hwnd,0x201,1,0x200020)) { throw 'Falha ao enviar clique.' }
-            Start-Sleep -Seconds 1
-            $app.Refresh()
-            if ($app.HasExited -or -not $app.Responding) { throw 'Falha ao reiniciar.' }
+            function Send-FlowerKey([int]$key) {
+              if (-not [Frozinha.Window]::PostMessage($hwnd,0x100,$key,0)) { throw "Falha na tecla $key" }
+              Start-Sleep -Milliseconds 350
+            }
+            foreach ($kind in @("Lírios", "Rosas")) {
+              if ($kind -eq "Rosas") { Send-FlowerKey 39 }
+              Send-FlowerKey 13
+              Start-Sleep -Seconds 5
+              $app.Refresh()
+              if ($app.HasExited -or -not $app.Responding) { throw "Falha ao abrir $kind" }
+              Send-FlowerKey 32
+              if (-not [Frozinha.Window]::PostMessage($hwnd,0x201,1,0x200020)) { throw 'Falha ao voltar.' }
+              Start-Sleep -Milliseconds 500
+              Write-Host "Janela respondeu. $kind"
+            }
             if (-not [Frozinha.Window]::PostMessage($hwnd,0x100,27,0)) { throw 'Falha ao enviar Esc.' }
             if (-not $app.WaitForExit(6000) -or $app.ExitCode -ne 0) { throw 'Falha ao fechar.' }
             Get-FileHash dist\Frozinha.exe -Algorithm SHA256 | Format-List

@@ -15,7 +15,7 @@ build/preview: preview.cpp bouquet.cpp bouquet.hpp
 	mkdir -p build
 	$(CXX) $(FLAGS) preview.cpp bouquet.cpp -o $@
 
-$(EXE): mac.mm bouquet.cpp bouquet.hpp
+$(EXE): mac.mm bouquet.cpp bouquet.hpp desktop.hpp
 	mkdir -p $(CONTENTS)/MacOS
 	clang++ $(FLAGS) -arch arm64 -mmacosx-version-min=11.0 -fobjc-arc -framework Cocoa mac.mm bouquet.cpp -o $@
 
@@ -27,9 +27,10 @@ $(ICNS): assets/lirio.png
 	done
 	iconutil -c icns build/Frozinha.iconset -o $@
 
-dist/Frozinha-macOS-arm64.zip: $(EXE) $(ICNS) Info.plist
+dist/Frozinha-macOS-arm64.zip: $(EXE) $(ICNS) Info.plist assets/lily.png assets/rose.png
 	plutil -lint Info.plist
 	cp Info.plist $(CONTENTS)/
+	cp assets/lily.png assets/rose.png $(CONTENTS)/Resources/
 	codesign --force --sign - $(APP)
 	codesign --verify --strict $(APP)
 	ditto -c -k --keepParent --norsrc $(APP) $@
@@ -37,10 +38,10 @@ dist/Frozinha-macOS-arm64.zip: $(EXE) $(ICNS) Info.plist
 assets/lirio.ico: assets/lirio.png
 	magick $< -define icon:auto-resize=256,128,64,48,32,24,16 $@
 
-build/icon.o: windows.rc assets/lirio.ico
+build/icon.o: windows.rc assets/lirio.ico assets/lily.png assets/rose.png
 	mkdir -p build
 	$(WIN)-windres -i windows.rc -o $@
 
-dist/Frozinha.exe: windows.cpp bouquet.cpp bouquet.hpp build/icon.o
+dist/Frozinha.exe: windows.cpp bouquet.cpp bouquet.hpp desktop.hpp build/icon.o
 	mkdir -p dist
-	$(WIN)-g++ $(FLAGS) -municode -mwindows -static -s windows.cpp bouquet.cpp build/icon.o -o $@ -lgdi32 -luser32
+	$(WIN)-g++ $(FLAGS) -municode -mwindows -static -s windows.cpp bouquet.cpp build/icon.o -o $@ -lgdi32 -luser32 -lgdiplus -lshlwapi
