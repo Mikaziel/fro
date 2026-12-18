@@ -19,13 +19,9 @@ static void saveFrame(const std::uint32_t* p,const std::string& path) {
     if(!file) throw std::runtime_error(path);
 }
 
-int main(int argc,char** argv) {
-    Bouquet bouquet;
-    if(argc>1) {
-        for(int j=1;j<argc;j++)
-            saveFrame(bouquet.draw(std::stod(argv[j])),std::string("build/frame-")+argv[j]+".ppm");
-        return 0;
-    }
+static int check(Arrangement kind) {
+    Bouquet bouquet(kind);
+    int scarlet=0;
     using Clock=std::chrono::steady_clock;
     unsigned long long first=0;
     constexpr int count=144;
@@ -41,9 +37,24 @@ int main(int argc,char** argv) {
         for(int i=0;i<width*height;i+=7) {
             hash=hash*31+pixels[i];
             visible+=(pixels[i]&0x00ffffff)>0x0c0c0c;
+            if(f==42 && ((pixels[i]>>16)&255)>100 && ((pixels[i]>>8)&255)<36
+               && (pixels[i]&255)<75) ++scarlet;
         }
         if(!f) first=hash;
         if(visible<100 || (f==count && hash!=first)) return 1;
     }
+    if((kind==Arrangement::Roses)!=(scarlet>4500)) return 2;
+    std::printf("%s (%d red pixels) ",kind==Arrangement::Roses?"Roses":"Lilies",scarlet);
     std::printf("Replay OK. %d frames, %.2f ms mean, %.2f ms max.\n",count+1,elapsed/(count+1),maxTime);
+    return 0;
+}
+
+int main(int argc,char** argv) {
+    if(argc==1) return check(Arrangement::Lilies) || check(Arrangement::Roses);
+    bool roses=std::string(argv[1])=="--roses";
+    Bouquet bouquet(roses?Arrangement::Roses:Arrangement::Lilies);
+    for(int j=roses?2:1;j<argc;j++)
+        saveFrame(bouquet.draw(std::stod(argv[j])),
+                  std::string(roses?"build/rose-":"build/frame-")+argv[j]+".ppm");
+    return 0;
 }

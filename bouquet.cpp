@@ -143,26 +143,75 @@ struct Model {
             });
         }
     }
-    Model();
+    // Red garden rose. The outer guard petals unfurl before the inner spiral.
+    void redRose(double a,double pitch,double distance,double size,int id) {
+        V axis=tilt(a,pitch), east=radial(a+pi/2), north=cross(axis,east);
+        V base=axis*distance-vertical(.42);
+        if(id==0) focus=base+axis*(.79*size);
+        // Support the buds before the petals cover the stems.
+        sheet(Leaf,4,8,[&](double t,double u) {
+            V stem=blend(vertical(-2.4),base+axis*.18,t);
+            return Vertex(stem+(east*cos(pi*u)+north*sin(pi*u))*.05,{63,127,62});
+        });
+        for(int k=0;k<21;k++) {
+            const double q=(k+1.)/21;
+            const double angle=id*1.731+k*2.39996;
+            const double delay=.44+.14*(1-q)+.055*random01(7+id);
+            auto petal=[&](double t,double u) {
+                const double roll=pow(t,5);
+                const double arc=angle+u*(1.74-.92*q)+.4*t;
+                const V out=east*cos(arc)+north*sin(arc);
+                double lip=1-u*u;
+                double radius=(.045+.67*q)*(.25+.75*sin(1.95*t))
+                    +t*(.105*u+.082*q*lip)+roll*(.047+.18*q)*lip;
+                double height=t*(1.04-.36*q*q-.23*u*u)+.12*q*sin(pi*t)
+                    +roll*(.046*sin(6*u+angle)-.14*q*lip);
+                V open=base+(axis*height+out*radius)*size;
+                V bud=base+(axis*(t*(1.01-.18*u*u))+
+                            out*((.06+.32*q)*sin(2.55*t)+.035*t*u))*size;
+                V red=blend({51,2,14},{251,14,42},.08+.83*t*t+.09*sin(angle));
+                red=blend(red,{255,142,120},(.59+.28*lip)*ease(.82,1,t));
+                return Vertex(open,red*(.9+.10*cos(4*u+angle)),bud,delay);
+            };
+            sheet(Rose,10,16,petal);
+            if(k==9 || k==15 || k==19) {
+                const Vertex drop=petal(.94,.9*random01(id*23+k)-.45);
+                sheet(Dew,4,6,[&](double t,double u) {
+                    V d=(axis*cos(pi*t)+(east*cos(pi*u)+north*sin(pi*u))*sin(pi*t))*.027;
+                    return Vertex(drop.point+d,{255,235,230},drop.closed+d,delay);
+                });
+            }
+        }
+    }
+    explicit Model(Arrangement kind);
 };
 } // namespace
 
 namespace {
-Model::Model() {
+Model::Model(Arrangement kind) {
     vertices.reserve(88000);
     faces.reserve(150000);
-    for(int i=0;i<3;i++) lily(pi+tau*i/3+.12,.5,1.67,1.07,i);
-    for(int i=0;i<6;i++) lily(tau*i/6+.52,1.19,1.86,1+.07*cos(i*9),3+i);
-    rose(0,0,1.82,.52,true);
-    for(int i=0;i<8;i++) rose(tau*i/8,.53,1.55,.53,i%2==1);
-    for(int i=0;i<9;i++) rose(tau*i/9+.26,.84,1.84,.42+.052*cos(i*8),i%3==2);
-    for(int i=0;i<6;i++) rose(tau*i/6,1.38,1.96,.43,i%2==1);
+    if(kind==Arrangement::Roses) {
+        redRose(0,0,1.50,.98,15);
+        for(int i=0;i<6;i++)
+            redRose(pi+.12+tau*i/6,.73,1.66,.94+.05*cos(i*5.),i);
+        for(int i=0;i<9;i++)
+            redRose(.43+tau*i/9,1.33,1.75,.91+.06*sin(i*7.),i+6);
+    } else {
+        for(int i=0;i<3;i++) lily(pi+tau*i/3+.12,.5,1.67,1.07,i);
+        for(int i=0;i<6;i++) lily(tau*i/6+.52,1.19,1.86,1+.07*cos(i*9),3+i);
+        rose(0,0,1.82,.52,true);
+        for(int i=0;i<8;i++) rose(tau*i/8,.53,1.55,.53,i%2==1);
+        for(int i=0;i<9;i++) rose(tau*i/9+.26,.84,1.84,.42+.052*cos(i*8),i%3==2);
+        for(int i=0;i<6;i++) rose(tau*i/6,1.38,1.96,.43,i%2==1);
+    }
 
     // Curled leaves, with a crease along the central vein.
     for(int i=0;i<28;++i){
         double a=tau*i/28+.16*sin(2*i);
         V d=radial(a), side=radial(a+pi/2);
         double len=1.76+1.06*random01(i+61), h=1.04+1.69*random01(i+100);
+        if(kind==Arrangement::Roses) { len*=.82; h*=.85; }
         sheet(Leaf,18,8,[&](double t,double u){
             double w=sin(pi*t);
             V p=d*(.33+len*t)+vertical(-1.78+h*t+.49*w+.076*abs(u)*w)
@@ -396,7 +445,7 @@ struct Bouquet::Scene {
     std::vector<Screen> projected=std::vector<Screen>(model.vertices.size());
     std::vector<Cell> cells=std::vector<Cell>(cols*rows);
     std::vector<Spark> sparks;
-    Scene() {
+    explicit Scene(Arrangement kind) : model(kind) {
         sparks.reserve(cols*rows);
         for(unsigned i=0;i<cols*rows;i++) sparks.emplace_back(i);
         // Sample the receiving surface at arrival, so each particle keeps
@@ -474,7 +523,7 @@ struct Bouquet::Scene {
     }
 };
 
-Bouquet::Bouquet():scene(std::make_unique<Scene>()){}
+Bouquet::Bouquet(Arrangement kind):scene(std::make_unique<Scene>(kind)){}
 Bouquet::~Bouquet()=default;
 const Pixel* Bouquet::draw(double seconds) { return scene->render(std::max(0.,seconds)); }
 } // namespace fro
