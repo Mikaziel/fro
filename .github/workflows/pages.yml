@@ -1,0 +1,65 @@
+name: Publicar Frozinha na web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'bouquet.cpp'
+      - 'bouquet.hpp'
+      - '.github/workflows/pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Preparar compiladores e navegadores
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends emscripten ffmpeg
+          npm install --no-save --no-audit --no-fund playwright@1.66.1 pngjs@7.0.0
+          npx playwright install --with-deps webkit chromium
+      - name: Gerar site e animação de compatibilidade
+        run: bash web/build.sh
+      - name: Testar abertura automática, toque e rotação
+        run: |
+          python3 -m http.server 8042 --bind 127.0.0.1 --directory build/site &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node web/test.cjs
+      - name: Guardar capturas dos testes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: telas-web
+          path: build/screens/
+          retention-days: 2
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish
