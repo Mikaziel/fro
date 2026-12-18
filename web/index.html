@@ -8,38 +8,35 @@
   <meta property="og:title" content="Surpresinha">
   <title>Surpresinha</title>
   <link rel="icon" href="data:,">
-  <style>
-    :root { color-scheme: dark; background: #06050a; }
-    body {
-      margin: 0;
-      height: 100vh;
-      height: 100dvh;
-      box-sizing: border-box;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right)
-               env(safe-area-inset-bottom) env(safe-area-inset-left);
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-user-select: none;
-      user-select: none;
-      cursor: pointer;
-    }
-    main { position: relative; width: 100%; height: 100%; }
-    img, canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      pointer-events: none;
-    }
-  </style>
+  <link rel="stylesheet" href="./style.css">
   <script defer src="./player.js"></script>
 </head>
 <body>
-  <main aria-label="Animação. Toque na tela ou pressione espaço para recomeçar.">
-    <canvas width="1320" height="1664" aria-hidden="true"></canvas>
-    <img id="cover" src="./inicio.webp" fetchpriority="high" alt="">
-    <noscript><img src="./animacao.webp" alt="Animação"></noscript>
+  <main>
+    <form id="chooser" action="./animacao.webp" aria-labelledby="title">
+      <h1 id="title">Escolha seu <em>buquê</em></h1>
+      <div class="flowers">
+        <button type="submit" id="lilies">
+          <img src="./lily.svg" alt="" width="180" height="180">
+          Lírios rosa
+          <span class="action">Abrir <span aria-hidden="true">→</span></span>
+        </button>
+        <button type="submit" id="roses" formaction="./rosas.webp">
+          <img src="./rose.svg" alt="" width="180" height="180">
+          Rosas vermelhas
+          <span class="action">Abrir <span aria-hidden="true">→</span></span>
+        </button>
+      </div>
+    </form>
+    <section id="stage" hidden tabindex="-1" aria-label="Animação. Toque na tela ou pressione espaço para recomeçar.">
+      <button id="back" aria-label="Voltar à seleção">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <canvas width="1320" height="1664" aria-hidden="true"></canvas>
+      <img id="cover" src="./inicio.webp" alt="">
+    </section>
   </main>
 </body>
 </html>

@@ -1,84 +1,130 @@
 'use strict';
 
+const chooser = document.querySelector('#chooser');
+const stage = document.querySelector('#stage');
 const canvas = document.querySelector('canvas');
 const cover = document.querySelector('#cover');
-let worker;
-let busy = true;
-let clock = 0;
-let previous = null;
-let next = 0;
-let startup;
+const back = document.querySelector('#back');
+let playing;
 
-function replay() {
-  if (!worker) {
-    // Setting src again restarts an animated image from its first frame.
-    cover.src = './animacao.webp';
-    return;
-  }
-  clock = next = 0;
-  previous = null;
+chooser.addEventListener('submit', event => {
+  event.preventDefault();
+  if (playing) return;
+  const button = event.submitter || document.querySelector('#lilies');
+  chooser.hidden = true;
+  stage.hidden = false;
+  stage.focus();
+  playing = start(button);
+});
+
+function selectAgain() {
+  const previous = playing;
+  if (!previous) return;
+  playing = null;
+  previous.stop();
+  stage.hidden = true;
+  chooser.hidden = false;
+  previous.button.focus({ preventScroll: true });
 }
 
-document.body.addEventListener('click', replay);
+stage.addEventListener('click', event => {
+  if (back.contains(event.target)) selectAgain();
+  else playing?.replay();
+});
 window.addEventListener('keydown', event => {
-  if (event.code === 'Space') {
+  if (!playing) return;
+  if (event.key === 'Escape') selectAgain();
+  else if (event.code === 'Space' && event.target !== back) {
     event.preventDefault();
-    if (!event.repeat) replay();
+    if (!event.repeat) playing.replay();
   }
 });
-document.addEventListener('visibilitychange', () => { previous = null; });
 
-function fallback() {
-  clearTimeout(startup);
-  worker?.terminate();
-  worker = null;
-  canvas.hidden = true;
-  cover.hidden = false;
-  cover.src = './animacao.webp';
-}
+function start(button) {
+  const roses = button.id === 'roses';
+  const fallbackURL = roses ? './rosas.webp' : './animacao.webp';
+  let worker, startup, frame;
+  let busy = true;
+  let clock = 0, next = 0, previous = null;
+  const resume = () => { previous = null; };
+  document.addEventListener('visibilitychange', resume);
 
-// Queue a single frame at a time. A busy phone must never build up a backlog.
-function tick(now) {
-  if (!worker) return;
-  requestAnimationFrame(tick);
-  if (document.hidden || busy || now < next - 1) return;
-  if (previous !== null) clock += Math.min(now - previous, 100);
-  previous = now;
-  next = Math.max(next + 1000 / 30, now + 1000 / 60);
-  busy = true;
-  worker.postMessage(clock / 1000);
-}
-
-try {
-  if (!window.WebAssembly || !window.OffscreenCanvas) {
-    fallback();
-  } else {
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw new Error('Canvas indisponível');
-    worker = new Worker('./worker.js');
-    worker.onerror = fallback;
-    worker.onmessage = ({ data }) => {
-      if (data === 'error') return fallback();
-      // Keep the opening still in place until a real frame has reached
-      // the visible canvas, including on browsers with a delayed compositor.
-      try {
-        context.drawImage(data, 0, 0);
-        data.close();
-      } catch {
-        return fallback();
-      }
-      busy = false;
-      if (!cover.hidden) {
-        clearTimeout(startup);
-        requestAnimationFrame(() => {
-          cover.hidden = true;
-          requestAnimationFrame(tick);
-        });
-      }
-    };
-    startup = setTimeout(fallback, 12000);
-    worker.postMessage([canvas.width, canvas.height]);
+  function stopWorker() {
+    clearTimeout(startup);
+    cancelAnimationFrame(frame);
+    if (worker) {
+      worker.onmessage = worker.onerror = null;
+      worker.terminate();
+      worker = null;
+    }
   }
-} catch {
-  fallback();
+
+  function stop() {
+    stopWorker();
+    document.removeEventListener('visibilitychange', resume);
+    cover.src = './inicio.webp';
+    cover.hidden = false;
+    canvas.hidden = true;
+  }
+
+  function replay() {
+    if (!worker) {
+      // WebKit does not restart an animated image with an unchanged URL.
+      cover.src = fallbackURL + '#' + performance.now();
+      return;
+    }
+    clock = next = 0;
+    previous = null;
+  }
+
+  function fallback() {
+    stopWorker();
+    canvas.hidden = true;
+    cover.hidden = false;
+    cover.src = fallbackURL;
+  }
+
+  // Only one outstanding frame, including when the tab is backgrounded.
+  function tick(now) {
+    frame = requestAnimationFrame(tick);
+    if (document.hidden || busy || now < next - 1) return;
+    if (previous !== null) clock += Math.min(now - previous, 100);
+    previous = now;
+    next = Math.max(next + 1000 / 30, now + 1000 / 60);
+    busy = true;
+    worker.postMessage(clock / 1000);
+  }
+
+  try {
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context || !window.WebAssembly || !window.OffscreenCanvas) {
+      fallback();
+    } else {
+      worker = new Worker('./worker.js');
+      worker.onerror = fallback;
+      worker.onmessage = ({ data }) => {
+        if (data === 'error') return fallback();
+        try {
+          context.drawImage(data, 0, 0);
+          data.close();
+        } catch {
+          return fallback();
+        }
+        busy = false;
+        if (!cover.hidden) {
+          clearTimeout(startup);
+          canvas.hidden = false;
+          frame = requestAnimationFrame(() => {
+            cover.hidden = true;
+            frame = requestAnimationFrame(tick);
+          });
+        }
+      };
+      startup = setTimeout(fallback, 12000);
+      worker.postMessage([canvas.width, canvas.height, roses]);
+    }
+  } catch {
+    fallback();
+  }
+  return { stop, replay, button };
 }

@@ -10,8 +10,9 @@ EM_JS(void, present, (const unsigned* pixels, int w, int h), {
     Module['context'].putImageData(new ImageData(rgba, w, h), 0, 0);
 });
 
-extern "C" EMSCRIPTEN_KEEPALIVE void frame(double seconds) {
-    static fro::Bouquet bouquet;
+extern "C" EMSCRIPTEN_KEEPALIVE void frame(double seconds, int roses) {
+    // Each worker has a single bouquet for its entire lifetime.
+    static fro::Bouquet bouquet(roses ? fro::Arrangement::Roses : fro::Arrangement::Lilies);
     static unsigned rgba[fro::width * fro::height];
     const auto* pixels = bouquet.draw(seconds);
     for (int i = 0; i < fro::width * fro::height; ++i) {
@@ -23,12 +24,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE void frame(double seconds) {
 
 #else
 #include <cstdio>
+#include <string>
 
 // Render a lighter, automatic fallback for older browsers at build time.
-int main() {
+int main(int argc, char** argv) {
     constexpr int fps = 15;
     constexpr int frames = int((fro::intro + .4 + fro::revolution) * fps + .5);
-    fro::Bouquet bouquet;
+    bool roses = argc == 2 && std::string(argv[1]) == "--roses";
+    fro::Bouquet bouquet(roses ? fro::Arrangement::Roses : fro::Arrangement::Lilies);
     for (int i = 0; i < frames; ++i) {
         constexpr int size = fro::width * fro::height;
         if (std::fwrite(bouquet.draw(double(i) / fps), 4, size, stdout) != size)

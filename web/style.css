@@ -1,0 +1,118 @@
+:root {
+  color-scheme: dark;
+  background: #06050a;
+  color: #fff2ef;
+  font-family: Georgia, "Times New Roman", serif;
+}
+body {
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+main, #stage { height: 100%; }
+#chooser:not([hidden]) {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(18px, 5vh, 44px);
+  padding: 18px 0;
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at center, #25101f 0%, #100913 40%, transparent 73%);
+}
+h1 {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(28px, 7.8vw, 46px);
+  letter-spacing: -.035em;
+}
+h1 em { color: #ffb5cc; }
+h1::before {
+  content: "";
+  display: block;
+  margin: 0 auto 18px;
+  width: 118px;
+  height: 14px;
+  background: linear-gradient(90deg, transparent, #deab8e 42%, transparent 42% 58%, #deab8e 58%, transparent)
+              center / 100% 1px no-repeat,
+              linear-gradient(#ffe9c8, #e69896) center / 14px 14px no-repeat;
+  clip-path: polygon(0 43%, 44% 43%, 48% 34%, 50% 0, 52% 34%, 56% 43%, 100% 43%,
+                     100% 57%, 56% 57%, 52% 66%, 50% 100%, 48% 66%, 44% 57%, 0 57%);
+}
+.flowers {
+  width: min(91vw, 480px);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(10px, 3vw, 20px);
+}
+button {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px 0 22px;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(16px, 4.6vw, 23px);
+  background: radial-gradient(ellipse at 50% 37%, #57213d80, transparent 65%), #1b0f1c;
+  border: 1px solid #a9697e;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: border-color .2s, background-color .2s;
+}
+button img {
+  width: min(87%, 44vh);
+  height: auto;
+  pointer-events: none;
+}
+button:enabled:hover, button:enabled:active { border-color: #ffbbd2; background-color: #2a1425; }
+button:focus-visible { outline: 2px solid #ffe2bc; outline-offset: 4px; }
+.action {
+  color: #ffb5cc;
+  font: 500 12px/1.4 system-ui, sans-serif;
+  letter-spacing: .04em;
+}
+.action span { margin-left: .25em; }
+#roses {
+  background: radial-gradient(ellipse at 50% 37%, #66182870, transparent 65%), #1e1019;
+  border-color: #ad5968;
+}
+#roses:hover, #roses:active { border-color: #ffabb3; background-color: #30111a; }
+#roses .action { color: #ffabb3; }
+@media (max-height: 460px) {
+  h1 { font-size: 27px; }
+  h1::before { display: none; }
+  button { padding: 6px 0 12px; gap: 5px; font-size: 18px; }
+  button img { width: min(65%, 36vh); }
+}
+#stage { position: relative; cursor: pointer; outline: none; }
+#stage img, canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+#back {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #ffe8ed;
+  border-radius: 50%;
+  border-color: #ffd3dd45;
+  background: #110913a6;
+}
+#back:hover { background: #392031; }
