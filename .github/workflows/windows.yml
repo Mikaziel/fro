@@ -1,0 +1,72 @@
+name: Frozinha para Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.cpp'
+      - '*.hpp'
+      - 'windows.rc'
+      - 'assets/lirio.ico'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Compilar para Windows x64 com runtime estático
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          mkdir build dist
+          rc /nologo /fo build\icon.res windows.rc || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /DUNICODE /D_UNICODE /Fe:build\preview.exe preview.cpp bouquet.cpp || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /DUNICODE /D_UNICODE /Fe:dist\Frozinha.exe windows.cpp bouquet.obj build\icon.res /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib || exit /b 1
+          dumpbin /dependents dist\Frozinha.exe
+          build\preview.exe
+
+      - name: Conferir janela, clique, Espaço e saída com Esc
+        shell: pwsh
+        run: |
+          Add-Type -Name Window -Namespace Frozinha -MemberDefinition @'
+          [System.Runtime.InteropServices.DllImport("user32.dll")]
+          public static extern bool PostMessage(IntPtr window, uint msg, IntPtr key, IntPtr param);
+          '@
+          $app = Start-Process -FilePath (Resolve-Path dist\Frozinha.exe) -PassThru
+          try {
+            if (-not $app.WaitForInputIdle(15000)) { throw 'O aplicativo não ficou pronto.' }
+            Start-Sleep -Seconds 5
+            $app.Refresh()
+            $hwnd = $app.MainWindowHandle
+            if ($app.HasExited -or $hwnd -eq 0 -or $app.MainWindowTitle -ne 'Frozinha' -or -not $app.Responding) {
+              throw 'A janela não abriu ou parou de responder.'
+            }
+            if (-not [Frozinha.Window]::PostMessage($hwnd,0x100,32,0)) { throw 'Falha ao enviar Espaço.' }
+            Start-Sleep -Seconds 1
+            if (-not [Frozinha.Window]::PostMessage($hwnd,0x201,1,0x200020)) { throw 'Falha ao enviar clique.' }
+            Start-Sleep -Seconds 1
+            $app.Refresh()
+            if ($app.HasExited -or -not $app.Responding) { throw 'Falha ao reiniciar.' }
+            if (-not [Frozinha.Window]::PostMessage($hwnd,0x100,27,0)) { throw 'Falha ao enviar Esc.' }
+            if (-not $app.WaitForExit(6000) -or $app.ExitCode -ne 0) { throw 'Falha ao fechar.' }
+            Get-FileHash dist\Frozinha.exe -Algorithm SHA256 | Format-List
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Frozinha-Windows-x64
+          path: dist/Frozinha.exe
+          if-no-files-found: error
+          retention-days: 7
